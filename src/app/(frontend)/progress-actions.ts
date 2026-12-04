@@ -146,7 +146,7 @@ export async function saveStudyAttempt(input: {
     const isRetry = previousAttempts.totalDocs > 0
     const sessionMode = input.sessionMode === 'delayed' ? 'delayed' : 'immediate'
 
-    await payload.create({
+    const createdAttempt = await payload.create({
       collection: 'study-attempts',
       data: {
         attemptId: input.attemptId,
@@ -174,6 +174,40 @@ export async function saveStudyAttempt(input: {
       overrideAccess: true,
       user,
     })
+
+    const checkpointScore = Math.min(2, Math.max(0, Number(responses.checkpointScore ?? 0)))
+    const planText = String(responses.planBeforeChoices ?? '').trim()
+    const reasonText = String(responses.initialReason ?? '').trim()
+    const revisionText = String(responses.revisedReasoning ?? '').trim()
+    const independentText = String(responses.independentAnswer ?? '').trim()
+    const tradeoffRegex = /(trade-?off|stale|lag|latency|cost|bottleneck|fail|overload|overhead)/i
+
+    await payload.create({
+      collection: 'rubric-scores',
+      data: {
+        attempt: createdAttempt.id,
+        requirementAlignment: planText.length >= 40 ? 2 : planText.length >= 20 ? 1 : 0,
+        componentReasoning: reasonText.length >= 50 ? 2 : reasonText.length >= 20 ? 1 : 0,
+        tradeoffReasoning: tradeoffRegex.test(`${reasonText} ${revisionText}`) ? 2 : 1,
+        constraintAdaptation:
+          responses.initialReason !== responses.revisedReasoning && revisionText.length >= 40
+            ? 2
+            : revisionText.length >= 20
+              ? 1
+              : 0,
+        transferQuality:
+          independentText.length >= 60 && checkpointScore === 2
+            ? 2
+            : independentText.length >= 30
+              ? 1
+              : 0,
+        notes: `Auto-scored on completion (checkpoint: ${checkpointScore}/2, adaptiveLevel: ${String(
+          responses.adaptiveLevel ?? 'foundation',
+        )}). Ready for independent human review.`,
+      },
+      overrideAccess: true,
+    })
+
     return { success: true as const }
   } catch (err) {
     console.error('Database saving error:', err)
