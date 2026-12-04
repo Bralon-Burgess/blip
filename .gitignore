@@ -1,0 +1,15 @@
+# Dependencies & build output
+node_modules/
+.next/
+out/
+build/
+
+# Environment & local SQLite database
+.env
+.env*.local
+*.db
+*.db-shm
+*.db-wal
+
+# Nested Expo mobile client
+blip-mobile/
