@@ -39,9 +39,9 @@ export default buildConfig({
   },
   plugins: [mcpPlugin({})],
   db: sqliteAdapter({
-    client: {
-      url: process.env.DATABASE_URL || 'file:./payload.db',
-    },
     push: true,
+    client: {
+      url: process.env.DATABASE_URL || process.env.DATABASE_URI || 'file:./payload.db',
+    },
   }),
 })
